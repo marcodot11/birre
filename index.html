@@ -108,22 +108,26 @@
 
   #toggle { display: none; }
 
+  #toggle .hint { display: block; font-size: 13px; color: var(--amber-dark); font-weight: 600; margin-top: 2px; }
+
   @media (max-width: 760px) {
-    body { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-    #map { grid-row: 1; grid-column: 1; }
+    /* dvh = altezza visibile reale sul telefono (esclude le barre del browser) */
+    body { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; height: 100dvh; }
+    /* isola i livelli di Leaflet, altrimenti coprono il pannello */
+    #map { grid-row: 1; grid-column: 1; isolation: isolate; z-index: 0; }
     #panel {
-      grid-row: 1; grid-column: 1; align-self: end;
-      max-height: 70vh; border-right: 0; border-top: 1px solid var(--line);
-      border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.12);
-      transform: translateY(calc(100% - 64px)); transition: transform .25s ease;
-      padding-top: 14px;
+      grid-row: 1; grid-column: 1; align-self: end; position: relative; z-index: 1000;
+      max-height: 75vh; max-height: 75dvh; border-right: 0; border-top: 1px solid var(--line);
+      border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18);
+      transform: translateY(calc(100% - 84px)); transition: transform .25s ease;
+      padding-top: 10px;
     }
     #panel.open { transform: none; }
     #toggle {
-      display: block; width: 100%; background: none; border: 0; padding: 4px 0 12px; cursor: pointer;
-      font: inherit; text-align: left;
+      display: block; width: 100%; background: none; border: 0; padding: 4px 0 14px; cursor: pointer;
+      font: inherit; text-align: left; color: inherit;
     }
-    #toggle::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+    #toggle::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #d8cfc2; margin: 0 auto 10px; }
   }
 </style>
 </head>
@@ -131,6 +135,7 @@
 <aside id="panel">
   <button id="toggle" aria-label="Mostra o nascondi i filtri">
     <h1>Le mie birre</h1>
+    <span class="hint" id="toggle-hint">Statistiche e filtri ▲</span>
   </button>
   <h1 class="desk-title">Le mie birre</h1>
   <p class="sub" id="sub"></p>
@@ -185,7 +190,10 @@
   const mq = matchMedia('(max-width: 760px)');
   const syncTitle = () => document.querySelector('.desk-title').style.display = mq.matches ? 'none' : '';
   syncTitle(); mq.addEventListener('change', syncTitle);
-  document.getElementById('toggle').onclick = () => document.getElementById('panel').classList.toggle('open');
+  document.getElementById('toggle').onclick = () => {
+    const open = document.getElementById('panel').classList.toggle('open');
+    document.getElementById('toggle-hint').textContent = open ? 'Chiudi ▼' : 'Statistiche e filtri ▲';
+  };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
