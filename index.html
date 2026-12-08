@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La mia mappa delle birre</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+  :root {
+    --bg: #fbf8f3;
+    --panel: #ffffff;
+    --ink: #1f1a14;
+    --muted: #7a6f62;
+    --line: #ece5da;
+    --amber: #e3a018;
+    --amber-dark: #b97a00;
+    --amber-soft: #fdf1d6;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    height: 100vh;
+  }
+  #panel {
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    padding: 24px 22px 32px;
+    z-index: 2;
+  }
+  #map { height: 100%; }
+
+  h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+  .stat {
+    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  label.f { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
+  input[type=search], select {
+    width: 100%; font: inherit; font-size: 14px; padding: 9px 11px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  input[type=search]:focus, select:focus { outline: 2px solid var(--amber); outline-offset: -1px; }
+  .range-row { display: flex; align-items: center; gap: 10px; }
+  .range-row input { flex: 1; accent-color: var(--amber); }
+  .range-row output { font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; font-size: 14px; }
+  .reset { margin-top: 12px; background: none; border: 0; color: var(--amber-dark); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
+  .reset:hover { text-decoration: underline; }
+
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 26px 0 10px; font-weight: 600; }
+  .bars { list-style: none; margin: 0; padding: 0; }
+  .bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 14px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
+  .bars li:hover { background: var(--bg); }
+  .bars li.on { background: var(--amber-soft); }
+  .bars .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .bars .bar i { display: block; height: 100%; background: var(--amber); border-radius: 3px; }
+  .bars .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .more { display: block; margin: 8px 6px 0; }
+  .more[hidden] { display: none; }
+
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+
+  /* marker */
+  .pin {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--amber); color: #fff; border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.35);
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+  .pin.approx { background: #9b8f80; }
+  .cluster {
+    border-radius: 50%; background: rgba(227,160,24,.25);
+    display: grid; place-items: center;
+  }
+  .cluster div {
+    width: 80%; height: 80%; border-radius: 50%; background: var(--amber-dark); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+
+  /* popup */
+  .leaflet-popup-content-wrapper { border-radius: var(--radius); }
+  .leaflet-popup-content { margin: 14px 16px; width: 290px !important; }
+  .pop-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .pop-head img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+  .pop-head a { font-weight: 700; font-size: 15px; color: var(--ink); text-decoration: none; }
+  .pop-head a:hover { color: var(--amber-dark); }
+  .pop-head small { display: block; color: var(--muted); font-size: 12px; }
+  .approx-note { font-size: 11px; color: var(--muted); background: var(--bg); padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; }
+  .beer-list { max-height: 260px; overflow-y: auto; margin: 0 -4px; }
+  .beer { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--line); }
+  .beer img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
+  .beer a { color: var(--ink); font-weight: 600; font-size: 13px; text-decoration: none; }
+  .beer a:hover { color: var(--amber-dark); }
+  .beer small { display: block; color: var(--muted); font-size: 11.5px; }
+  .score { font-weight: 700; font-size: 13px; color: var(--amber-dark); font-variant-numeric: tabular-nums; }
+
+  #toggle { display: none; }
+
+  @media (max-width: 760px) {
+    body { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    #map { grid-row: 1; grid-column: 1; }
+    #panel {
+      grid-row: 1; grid-column: 1; align-self: end;
+      max-height: 70vh; border-right: 0; border-top: 1px solid var(--line);
+      border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.12);
+      transform: translateY(calc(100% - 64px)); transition: transform .25s ease;
+      padding-top: 14px;
+    }
+    #panel.open { transform: none; }
+    #toggle {
+      display: block; width: 100%; background: none; border: 0; padding: 4px 0 12px; cursor: pointer;
+      font: inherit; text-align: left;
+    }
+    #toggle::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 10px; }
+  }
+</style>
+</head>
+<body>
+<aside id="panel">
+  <button id="toggle" aria-label="Mostra o nascondi i filtri">
+    <h1>Le mie birre</h1>
+  </button>
+  <h1 class="desk-title">Le mie birre</h1>
+  <p class="sub" id="sub"></p>
+
+  <div class="stats">
+    <div class="stat"><b id="s-beers">0</b><span>Birre</span></div>
+    <div class="stat"><b id="s-brew">0</b><span>Birrifici</span></div>
+    <div class="stat"><b id="s-countries">0</b><span>Paesi</span></div>
+    <div class="stat"><b id="s-avg">–</b><span>Voto medio</span></div>
+  </div>
+
+  <label class="f" for="q">Cerca</label>
+  <input type="search" id="q" placeholder="Birra o birrificio…">
+
+  <label class="f" for="country">Paese</label>
+  <select id="country"><option value="">Tutti</option></select>
+
+  <label class="f" for="style">Stile</label>
+  <select id="style"><option value="">Tutti</option></select>
+
+  <label class="f" for="minr">Voto minimo</label>
+  <div class="range-row">
+    <input type="range" id="minr" min="0" max="5" step="0.25" value="0">
+    <output id="minr-out">0</output>
+  </div>
+  <button class="reset" id="reset">Azzera filtri</button>
+
+  <h2>Paesi</h2>
+  <ul class="bars" id="by-country"></ul>
+  <button class="reset more" id="more-country" hidden></button>
+
+  <h2>Stili più bevuti</h2>
+  <ul class="bars" id="by-style"></ul>
+  <button class="reset more" id="more-style" hidden></button>
+</aside>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="beers.js"></script>
+<script src="correzioni.js" onerror="window.BEER_FIXES = {}"></script>
+<script>
+(() => {
+  const data = window.BEER_DATA;
+  if (!data) {
+    document.getElementById('map').innerHTML =
+      '<div class="empty">Manca il file <b>beers.js</b> accanto a index.html.<br>Generalo con lo script <code>estrai-birre.js</code>.</div>';
+    return;
+  }
+
+  // Mobile: in grande il titolo è nel bottone, su desktop quello normale
+  const mq = matchMedia('(max-width: 760px)');
+  const syncTitle = () => document.querySelector('.desk-title').style.display = mq.matches ? 'none' : '';
+  syncTitle(); mq.addEventListener('change', syncTitle);
+  document.getElementById('toggle').onclick = () => document.getElementById('panel').classList.toggle('open');
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtDate = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const fmtScore = (x) => { const n = Number(x.toFixed(2)); return Number.isInteger(n) ? n.toFixed(1) : String(n); };
+  const styleFamily =(s) => (s || 'Altro').split(' - ')[0].trim();
+
+  const breweries = data.breweries || {};
+  // Correzioni manuali (correzioni.js): sovrascrivono la posizione trovata automaticamente
+  Object.entries(window.BEER_FIXES || {}).forEach(([url, fix]) => {
+    if (breweries[url]) Object.assign(breweries[url], fix, { precision: 'manual' });
+  });
+  const beers = data.beers.map((b) => {
+    const br = breweries[b.breweryUrl] || {};
+    return { ...b, br, country: br.country || 'Sconosciuto', family: styleFamily(b.style) };
+  });
+
+  document.getElementById('sub').textContent =
+    `@${data.user} · aggiornata il ${new Date(data.exportedAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+
+  // Opzioni dei filtri
+  const countBy = (arr, key) => {
+    const m = new Map();
+    arr.forEach((x) => m.set(x[key], (m.get(x[key]) || 0) + 1));
+    return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  const fillSelect = (el, pairs) => pairs
+    .slice().sort((a, b) => a[0].localeCompare(b[0], 'it'))
+    .forEach(([k, n]) => el.add(new Option(`${k} (${n})`, k)));
+  fillSelect(document.getElementById('country'), countBy(beers, 'country'));
+  fillSelect(document.getElementById('style'), countBy(beers, 'family'));
+
+  // Mappa
+  const map = L.map('map', { worldCopyJump: true, zoomControl: true, minZoom: 2 }).setView([45, 10], 4);
+  // OpenStreetMap blocca le mappe se la pagina è aperta da file (doppio clic su index.html):
+  // in quel caso uso le mappe Esri, online (GitHub Pages) quelle di OpenStreetMap.
+  if (location.protocol === 'file:') {
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19,
+      attribution: 'Mappa &copy; Esri, HERE, Garmin, &copy; OpenStreetMap · dati da Untappd',
+    }).addTo(map);
+  } else {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · dati da Untappd',
+    }).addTo(map);
+  }
+
+  const cluster = L.markerClusterGroup({
+    showCoverageOnHover: false,
+    maxClusterRadius: 45,
+    iconCreateFunction: (c) => {
+      const n = c.getAllChildMarkers().reduce((s, m) => s + m.options.count, 0);
+      const size = n < 10 ? 38 : n < 50 ? 46 : 56;
+      return L.divIcon({ html: `<div>${n}</div>`, className: 'cluster', iconSize: [size, size] });
+    },
+  });
+  map.addLayer(cluster);
+
+  const popupHtml = (br, list) => {
+    const sorted = list.slice().sort((a, b) => (b.recent || '').localeCompare(a.recent || ''));
+    return `
+      <div class="pop-head">
+        ${br.logo ? `<img src="${esc(br.logo)}" alt="">` : ''}
+        <div>
+          <a href="${esc(list[0].breweryUrl)}" target="_blank" rel="noopener">${esc(br.name || list[0].brewery)}</a>
+          <small>${esc(br.location || '')}</small>
+        </div>
+      </div>
+      ${br.precision === 'country' ? '<div class="approx-note">Posizione approssimativa (solo paese)</div>' : ''}
+      ${br.precision === 'region' ? '<div class="approx-note">Posizione approssimativa (regione)</div>' : ''}
+      <div class="beer-list">
+        ${sorted.map((b) => `
+          <div class="beer">
+            ${b.label ? `<img src="${esc(b.label)}" alt="" loading="lazy">` : '<span></span>'}
+            <div>
+              <a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a>
+              <small>${esc(b.style)}${b.abv ? ` · ${b.abv}%` : ''}${b.recent ? ` · ${fmtDate(b.recent)}` : ''}${b.count > 1 ? ` · ${b.count}×` : ''}</small>
+            </div>
+            <span class="score">${b.myRating ? fmtScore(b.myRating) : '–'}</span>
+          </div>`).join('')}
+      </div>`;
+  };
+
+  // Filtri
+  const els = {
+    q: document.getElementById('q'),
+    country: document.getElementById('country'),
+    style: document.getElementById('style'),
+    minr: document.getElementById('minr'),
+    minrOut: document.getElementById('minr-out'),
+  };
+  let firstRender = true;
+
+  // Classifiche cliccabili, con tasto "Mostra tutti"
+  const TOP = 8;
+  const expanded = { country: false, family: false };
+  let lastList = [];
+  const bars = (key, listId, btnId, select) => {
+    const el = document.getElementById(listId), btn = document.getElementById(btnId);
+    const all = countBy(lastList, key);
+    const pairs = expanded[key] ? all : all.slice(0, TOP);
+    const max = all[0]?.[1] || 1;
+    el.innerHTML = pairs.map(([k, n]) =>
+      `<li data-k="${esc(k)}" class="${k === select.value ? 'on' : ''}"><span>${esc(k)}</span><span class="n">${n}</span><span class="bar"><i style="width:${(n / max) * 100}%"></i></span></li>`
+    ).join('') || '<li style="cursor:default;color:var(--muted)">Nessuna birra</li>';
+    el.querySelectorAll('li[data-k]').forEach((li) => li.onclick = () => {
+      select.value = select.value === li.dataset.k ? '' : li.dataset.k;
+      render();
+    });
+    btn.hidden = all.length <= TOP;
+    btn.textContent = expanded[key] ? 'Mostra meno ▲' : `Mostra tutti (${all.length}) ▼`;
+    btn.onclick = () => { expanded[key] = !expanded[key]; drawBars(); };
+  };
+  const drawBars = () => {
+    bars('country', 'by-country', 'more-country', els.country);
+    bars('family', 'by-style', 'more-style', els.style);
+  };
+
+  function render() {
+    const q = els.q.value.trim().toLowerCase();
+    const c = els.country.value, s = els.style.value, minr = +els.minr.value;
+    els.minrOut.textContent = minr ? fmtScore(minr) : '0';
+
+    const list = beers.filter((b) =>
+      (!q || b.name.toLowerCase().includes(q) || b.brewery.toLowerCase().includes(q)) &&
+      (!c || b.country === c) &&
+      (!s || b.family === s) &&
+      (!minr || (b.myRating || 0) >= minr)
+    );
+
+    // Statistiche
+    const rated = list.filter((b) => b.myRating);
+    document.getElementById('s-beers').textContent = list.length;
+    document.getElementById('s-brew').textContent = new Set(list.map((b) => b.breweryUrl)).size;
+    document.getElementById('s-countries').textContent = new Set(list.map((b) => b.country).filter((x) => x !== 'Sconosciuto')).size;
+    document.getElementById('s-avg').textContent = rated.length ? (rated.reduce((t, b) => t + b.myRating, 0) / rated.length).toFixed(2) : '–';
+
+    lastList = list;
+    drawBars();
+
+    // Marker: uno per birrificio
+    cluster.clearLayers();
+    const groups = new Map();
+    list.forEach((b) => {
+      if (b.br.lat == null) return;
+      if (!groups.has(b.breweryUrl)) groups.set(b.breweryUrl, []);
+      groups.get(b.breweryUrl).push(b);
+    });
+    const markers = [...groups.values()].map((g) => {
+      const br = g[0].br;
+      const m = L.marker([br.lat, br.lng], {
+        count: g.length,
+        title: br.name || g[0].brewery,
+        icon: L.divIcon({ html: `<div class="pin${br.precision === 'country' || br.precision === 'region' ? ' approx' : ''}">${g.length}</div>`, className: '', iconSize: [30, 30] }),
+      });
+      m.bindPopup(() => popupHtml(br, g), { maxWidth: 320 });
+      return m;
+    });
+    cluster.addLayers(markers);
+
+    if (markers.length && (firstRender || c || q)) {
+      const b = L.featureGroup(markers).getBounds();
+      map.fitBounds(b.pad(0.15), { maxZoom: 9, animate: !firstRender });
+    }
+    firstRender = false;
+  }
+
+  ['input', 'change'].forEach((ev) => [els.q, els.country, els.style, els.minr].forEach((e) => e.addEventListener(ev, render)));
+  document.getElementById('reset').onclick = () => {
+    els.q.value = ''; els.country.value = ''; els.style.value = ''; els.minr.value = 0;
+    firstRender = true; render();
+  };
+  render();
+})();
+</script>
+</body>
+</html>
