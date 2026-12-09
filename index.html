@@ -2,176 +2,357 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La mia mappa delle birre</title>
+<meta name="theme-color" content="#FFF7ED">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <style>
+  /* ---------- Design tokens ---------- */
   :root {
-    --bg: #fbf8f3;
-    --panel: #ffffff;
-    --ink: #1f1a14;
-    --muted: #7a6f62;
-    --line: #ece5da;
-    --amber: #e3a018;
-    --amber-dark: #b97a00;
-    --amber-soft: #fdf1d6;
+    --bg: #FFF7ED;            /* crema caldo */
+    --surface: #FFFFFF;
+    --surface-2: #FBF6EF;
+    --ink: #1C1917;           /* testo principale */
+    --muted: #57534E;         /* testo secondario, 7:1 su bianco */
+    --line: #EBE2D6;
+    --primary: #B45309;       /* ambra scuro: link, attivi (5:1 su bianco) */
+    --primary-strong: #92400E;
+    --primary-soft: #FEF3C7;
+    --primary-bar: #F59E0B;   /* barre e decorazioni */
+    --teal: #0E7490;          /* posizioni approssimative */
     --radius: 14px;
+    --radius-sm: 10px;
+    --shadow: 0 1px 2px rgba(28,25,23,.06), 0 4px 16px rgba(28,25,23,.06);
+    --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ease: cubic-bezier(.2,.8,.2,1);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    color: var(--ink);
-    background: var(--bg);
-    display: grid;
-    grid-template-columns: 360px 1fr;
-    height: 100vh;
+    font-family: var(--font); font-size: 15px; line-height: 1.5;
+    color: var(--ink); background: var(--bg);
+    display: grid; grid-template-columns: 380px 1fr;
+    height: 100vh; height: 100dvh;
+    -webkit-font-smoothing: antialiased;
   }
-  #panel {
-    background: var(--panel);
-    border-right: 1px solid var(--line);
-    overflow-y: auto;
-    padding: 24px 22px 32px;
-    z-index: 2;
-  }
-  #map { height: 100%; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .icon { width: 1em; height: 1em; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-  h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
-  .sub { color: var(--muted); font-size: 13px; margin: 0 0 20px; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+  /* ---------- Pannello ---------- */
+  #panel {
+    background: var(--surface); border-right: 1px solid var(--line);
+    overflow-y: auto; overscroll-behavior: contain; z-index: 2;
+    display: flex; flex-direction: column;
+  }
+  .panel-inner { padding: 24px 22px 32px; }
+
+  #sheet-handle { display: none; }
+
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .brand-mark {
+    width: 44px; height: 44px; border-radius: 12px; flex: none;
+    display: grid; place-items: center; font-size: 24px;
+    background: var(--primary-soft); color: var(--primary-strong);
+  }
+  h1 { font-size: 21px; line-height: 1.2; margin: 0; letter-spacing: -0.02em; font-weight: 800; }
+  .sub { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
   .stat {
-    background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius);
     padding: 12px 14px;
   }
-  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-  .stat span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat b { display: block; font-size: 26px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .stat small { color: var(--muted); font-size: 12px; font-weight: 500; }
 
-  label.f { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
-  input[type=search], select {
-    width: 100%; font: inherit; font-size: 14px; padding: 9px 11px;
-    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+  section + section { margin-top: 26px; }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 0 0 10px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline;
   }
-  input[type=search]:focus, select:focus { outline: 2px solid var(--amber); outline-offset: -1px; }
-  .range-row { display: flex; align-items: center; gap: 10px; }
-  .range-row input { flex: 1; accent-color: var(--amber); }
-  .range-row output { font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; font-size: 14px; }
-  .reset { margin-top: 12px; background: none; border: 0; color: var(--amber-dark); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }
-  .reset:hover { text-decoration: underline; }
 
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 26px 0 10px; font-weight: 600; }
-  .bars { list-style: none; margin: 0; padding: 0; }
-  .bars li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 14px; padding: 5px 6px; border-radius: 8px; cursor: pointer; }
-  .bars li:hover { background: var(--bg); }
-  .bars li.on { background: var(--amber-soft); }
-  .bars .bar { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
-  .bars .bar i { display: block; height: 100%; background: var(--amber); border-radius: 3px; }
-  .bars .n { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .more { display: block; margin: 8px 6px 0; }
+  /* Filtri */
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .control {
+    width: 100%; min-height: 44px; font-size: 16px; padding: 9px 12px;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+    transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+  }
+  .control:hover { border-color: #D6C8B6; }
+  .control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(180,83,9,.18); }
+  select.control { appearance: none; padding-right: 36px;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2357534E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
+  .search { position: relative; }
+  .search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 18px; pointer-events: none; }
+  .search .control { padding-left: 38px; }
+  .range-row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+  .range-row input { flex: 1; accent-color: var(--primary); height: 28px; }
+  .range-row output {
+    min-width: 58px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+    padding: 4px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line);
+  }
+
+  /* Filtri attivi */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .chips:empty { display: none; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px;
+    padding: 4px 6px 4px 12px; border-radius: 999px; border: 1px solid #F3D9A4;
+    background: var(--primary-soft); color: var(--primary-strong); font-size: 13px; font-weight: 600;
+    transition: background-color .15s var(--ease);
+  }
+  .chip:hover { background: #FDE9B4; }
+  .chip .x { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; }
+  .chip:hover .x { background: rgba(146,64,14,.12); }
+  .link-btn {
+    background: none; border: 0; padding: 8px 0; min-height: 36px; color: var(--primary); font-weight: 600; font-size: 13px;
+  }
+  .link-btn:hover { color: var(--primary-strong); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* Classifiche */
+  .rows { list-style: none; margin: 0; padding: 0; }
+  .row {
+    width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center;
+    background: none; border: 0; text-align: left; padding: 8px 10px; min-height: 44px; border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 500; transition: background-color .15s var(--ease);
+  }
+  .row:hover { background: var(--surface-2); }
+  .row[aria-pressed="true"] { background: var(--primary-soft); color: var(--primary-strong); font-weight: 700; }
+  .row .n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; }
+  .row .bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #F1EBE2; overflow: hidden; }
+  .row .bar i { display: block; height: 100%; background: var(--primary-bar); border-radius: 3px; }
+  .row[aria-pressed="true"] .bar i { background: var(--primary); }
+  .rows .none { color: var(--muted); padding: 8px 10px; font-size: 14px; }
+  .more { display: inline-flex; align-items: center; gap: 6px; margin: 4px 10px 0; }
   .more[hidden] { display: none; }
 
-  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  .foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  .foot a { color: var(--primary); }
 
-  /* marker */
+  /* ---------- Mappa ---------- */
+  #map-wrap { position: relative; isolation: isolate; }
+  #map { height: 100%; background: #EAE3D9; }
+  .leaflet-container { font-family: var(--font); }
+  .leaflet-bar a { width: 36px !important; height: 36px !important; line-height: 36px !important; color: var(--ink); }
+
   .pin {
-    width: 30px; height: 30px; border-radius: 50%;
-    background: var(--amber); color: #fff; border: 2px solid #fff;
-    box-shadow: 0 1px 4px rgba(0,0,0,.35);
-    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--primary); color: #fff; border: 2.5px solid #fff;
+    box-shadow: 0 2px 6px rgba(28,25,23,.35);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px;
+    transition: transform .15s var(--ease);
   }
-  .pin.approx { background: #9b8f80; }
-  .cluster {
-    border-radius: 50%; background: rgba(227,160,24,.25);
-    display: grid; place-items: center;
-  }
+  .pin:hover { transform: scale(1.08); }
+  .pin.approx { background: #fff; color: var(--teal); border: 2.5px dashed var(--teal); }
+  .leaflet-marker-icon:focus-visible { outline: none; }
+  .leaflet-marker-icon:focus-visible .pin, .leaflet-marker-icon:focus-visible > div { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ink); }
+  .cluster { border-radius: 50%; background: rgba(180,83,9,.22); display: grid; place-items: center; }
   .cluster div {
-    width: 80%; height: 80%; border-radius: 50%; background: var(--amber-dark); color: #fff;
-    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    width: 78%; height: 78%; border-radius: 50%; background: var(--primary-strong); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px; border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(28,25,23,.3);
   }
 
-  /* popup */
-  .leaflet-popup-content-wrapper { border-radius: var(--radius); }
-  .leaflet-popup-content { margin: 14px 16px; width: 290px !important; }
-  .pop-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
-  .pop-head img { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
-  .pop-head a { font-weight: 700; font-size: 15px; color: var(--ink); text-decoration: none; }
-  .pop-head a:hover { color: var(--amber-dark); }
-  .pop-head small { display: block; color: var(--muted); font-size: 12px; }
-  .approx-note { font-size: 11px; color: var(--muted); background: var(--bg); padding: 4px 8px; border-radius: 6px; margin-bottom: 8px; }
-  .beer-list { max-height: 260px; overflow-y: auto; margin: 0 -4px; }
-  .beer { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--line); }
-  .beer img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
-  .beer a { color: var(--ink); font-weight: 600; font-size: 13px; text-decoration: none; }
-  .beer a:hover { color: var(--amber-dark); }
-  .beer small { display: block; color: var(--muted); font-size: 11.5px; }
-  .score { font-weight: 700; font-size: 13px; color: var(--amber-dark); font-variant-numeric: tabular-nums; }
+  .legend {
+    background: rgba(255,255,255,.95); border-radius: var(--radius-sm); box-shadow: var(--shadow);
+    padding: 10px 12px; font-size: 12.5px; color: var(--ink); line-height: 1.4; max-width: 220px;
+  }
+  .legend div { display: flex; align-items: center; gap: 8px; }
+  .legend div + div { margin-top: 6px; }
+  .legend .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; background: var(--primary); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
+  .legend .dot.approx { background: #fff; border: 2px dashed var(--teal); box-shadow: none; }
 
-  #toggle { display: none; }
+  .map-empty {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 500;
+  }
+  .map-empty[hidden] { display: none; }
+  .map-empty .card {
+    pointer-events: auto; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px 22px; text-align: center; max-width: 280px;
+  }
+  .map-empty p { margin: 0 0 4px; font-weight: 700; }
+  .map-empty small { color: var(--muted); }
 
-  #toggle .hint { display: block; font-size: 13px; color: var(--amber-dark); font-weight: 600; margin-top: 2px; }
+  /* Popup */
+  .leaflet-popup-content-wrapper { border-radius: var(--radius); box-shadow: 0 8px 28px rgba(28,25,23,.18); }
+  .leaflet-popup-content { margin: 14px 14px 10px; width: 300px !important; font-size: 14px; line-height: 1.4; }
+  .leaflet-container a.leaflet-popup-close-button { width: 32px; height: 32px; font-size: 20px; line-height: 30px; color: var(--muted); }
+  .pop-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; padding-right: 18px; }
+  .pop-head img { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); background: #fff; }
+  .pop-head a { font-weight: 800; font-size: 16px; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+  .pop-head a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+  .pop-loc { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .approx-note {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--teal); font-weight: 600;
+    border: 1px dashed var(--teal); border-radius: 8px; padding: 5px 8px; margin-bottom: 8px;
+  }
+  .beer-list { max-height: 280px; overflow-y: auto; margin: 0 -6px; }
+  .beer { display: grid; grid-template-columns: 42px 1fr auto; gap: 10px; align-items: center; padding: 8px 6px; border-top: 1px solid var(--line); }
+  .beer img, .beer .ph { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+  .beer a { color: var(--ink); font-weight: 700; font-size: 13.5px; text-decoration: none; }
+  .beer a:hover { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+  .beer small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .score {
+    display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums;
+    color: var(--primary-strong); background: var(--primary-soft); padding: 3px 8px; border-radius: 999px;
+  }
+  .score .icon { fill: currentColor; stroke: none; font-size: 12px; }
+  .score.none { background: var(--surface-2); color: var(--muted); }
 
+  .empty-file { padding: 40px; text-align: center; color: var(--muted); }
+
+  /* ---------- Tablet: pannello più stretto ---------- */
+  @media (min-width: 761px) and (max-width: 1024px) {
+    body { grid-template-columns: 320px 1fr; }
+    .panel-inner { padding: 20px 16px 28px; }
+  }
+
+  /* ---------- Telefono: pannello a scomparsa dal basso ---------- */
   @media (max-width: 760px) {
-    /* dvh = altezza visibile reale sul telefono (esclude le barre del browser) */
-    body { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; height: 100dvh; }
-    /* isola i livelli di Leaflet, altrimenti coprono il pannello */
-    #map { grid-row: 1; grid-column: 1; isolation: isolate; z-index: 0; }
+    body { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    #map-wrap { grid-row: 1; grid-column: 1; z-index: 0; }
     #panel {
       grid-row: 1; grid-column: 1; align-self: end; position: relative; z-index: 1000;
-      max-height: 75vh; max-height: 75dvh; border-right: 0; border-top: 1px solid var(--line);
-      border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18);
-      transform: translateY(calc(100% - 84px)); transition: transform .25s ease;
-      padding-top: 10px;
+      max-height: 82vh; max-height: 82dvh; border-right: 0;
+      border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(28,25,23,.18);
+      transform: translateY(calc(100% - var(--peek))); transition: transform .28s var(--ease);
+      --peek: calc(76px + env(safe-area-inset-bottom));
+      overflow: hidden;
     }
-    #panel.open { transform: none; }
-    #toggle {
-      display: block; width: 100%; background: none; border: 0; padding: 4px 0 14px; cursor: pointer;
-      font: inherit; text-align: left; color: inherit;
+    #panel.open { transform: none; overflow-y: auto; }
+    #sheet-handle {
+      display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px;
+      padding: 18px 20px 12px; background: var(--surface); border: 0; text-align: left;
+      position: sticky; top: 0; z-index: 1; border-bottom: 1px solid transparent;
     }
-    #toggle::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #d8cfc2; margin: 0 auto 10px; }
+    #panel.open #sheet-handle { border-bottom-color: var(--line); }
+    #sheet-handle::before {
+      content: ""; position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+      width: 40px; height: 4px; border-radius: 2px; background: #D6CCBF;
+    }
+    #sheet-handle .brand-mark { width: 40px; height: 40px; font-size: 22px; }
+    #sheet-handle .t { flex: 1; min-width: 0; }
+    #sheet-handle b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+    #sheet-handle .sum { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #sheet-handle .chev {
+      width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px;
+      background: var(--primary-soft); color: var(--primary-strong); transition: transform .28s var(--ease);
+    }
+    #panel.open #sheet-handle .chev { transform: rotate(180deg); }
+    .panel-inner { padding: 16px 20px calc(28px + env(safe-area-inset-bottom)); }
+    .brand { display: none; }
+    .legend { max-width: 180px; font-size: 12px; }
+    #map-wrap .leaflet-bottom { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .leaflet-popup-content { width: 260px !important; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
 <body>
-<aside id="panel">
-  <button id="toggle" aria-label="Mostra o nascondi i filtri">
-    <h1>Le mie birre</h1>
-    <span class="hint" id="toggle-hint">Statistiche e filtri ▲</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-beer" viewBox="0 0 24 24"><path d="M17 11h1a3 3 0 0 1 0 6h-1"/><path d="M9 12v6"/><path d="M13 12v6"/><path d="M14 7.5c-1 0-1.44.5-3 .5s-2-.5-3-.5-1.72.5-2.5.5a2.5 2.5 0 0 1 0-5c.78 0 1.57.5 2.5.5S9.44 2 11 2s2 1.5 3 1.5 1.72-.5 2.5-.5a2.5 2.5 0 0 1 0 5c-.78 0-1.5-.5-2.5-.5Z"/><path d="M5 8v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.5 2.3a.5.5 0 0 1 1 0l2.3 4.7a2 2 0 0 0 1.6 1.2l5.2.7a.5.5 0 0 1 .3.9l-3.8 3.7a2 2 0 0 0-.6 1.9l.9 5.1a.5.5 0 0 1-.8.6l-4.6-2.4a2 2 0 0 0-2 0L6.4 21a.5.5 0 0 1-.8-.6l.9-5.1a2 2 0 0 0-.6-1.9L2.2 9.8a.5.5 0 0 1 .3-.9l5.1-.7a2 2 0 0 0 1.6-1.2z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+</svg>
+
+<aside id="panel" aria-label="Statistiche e filtri">
+  <button id="sheet-handle" aria-expanded="false" aria-controls="panel-body">
+    <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-beer"/></svg></span>
+    <span class="t">
+      <b>Le mie birre</b>
+      <span class="sum" id="sheet-sum"></span>
+    </span>
+    <span class="chev" aria-hidden="true"><svg class="icon"><use href="#i-chev"/></svg></span>
+    <span class="sr-only" id="sheet-label">Mostra statistiche e filtri</span>
   </button>
-  <h1 class="desk-title">Le mie birre</h1>
-  <p class="sub" id="sub"></p>
 
-  <div class="stats">
-    <div class="stat"><b id="s-beers">0</b><span>Birre</span></div>
-    <div class="stat"><b id="s-brew">0</b><span>Birrifici</span></div>
-    <div class="stat"><b id="s-countries">0</b><span>Paesi</span></div>
-    <div class="stat"><b id="s-avg">–</b><span>Voto medio</span></div>
+  <div class="panel-inner" id="panel-body">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-beer"/></svg></span>
+      <div>
+        <h1>Le mie birre</h1>
+        <p class="sub" id="sub"></p>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><b id="s-beers">0</b><span>Birre</span> <small id="s-total"></small></div>
+      <div class="stat"><b id="s-brew">0</b><span>Birrifici</span></div>
+      <div class="stat"><b id="s-countries">0</b><span>Paesi</span></div>
+      <div class="stat"><b id="s-avg">–</b><span>Voto medio</span></div>
+    </div>
+    <p class="sr-only" aria-live="polite" id="live"></p>
+
+    <section aria-labelledby="h-filtri">
+      <h2 id="h-filtri">Filtri <button class="link-btn" id="reset" hidden>Azzera tutto</button></h2>
+      <div class="field">
+        <label for="q">Cerca</label>
+        <div class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="control" type="search" id="q" placeholder="Birra o birrificio" autocomplete="off">
+        </div>
+      </div>
+      <div class="field">
+        <label for="country">Paese</label>
+        <select class="control" id="country"><option value="">Tutti i paesi</option></select>
+      </div>
+      <div class="field">
+        <label for="style">Stile</label>
+        <select class="control" id="style"><option value="">Tutti gli stili</option></select>
+      </div>
+      <div class="field">
+        <label for="minr">Voto minimo</label>
+        <div class="range-row">
+          <input type="range" id="minr" min="0" max="5" step="0.25" value="0" aria-describedby="minr-out">
+          <output id="minr-out" for="minr">Tutti</output>
+        </div>
+      </div>
+      <div class="chips" id="chips" aria-label="Filtri attivi"></div>
+    </section>
+
+    <section aria-labelledby="h-paesi">
+      <h2 id="h-paesi">Paesi</h2>
+      <ul class="rows" id="by-country"></ul>
+      <button class="link-btn more" id="more-country" hidden></button>
+    </section>
+
+    <section aria-labelledby="h-stili">
+      <h2 id="h-stili">Stili più bevuti</h2>
+      <ul class="rows" id="by-style"></ul>
+      <button class="link-btn more" id="more-style" hidden></button>
+    </section>
+
+    <p class="foot">Dati dai miei check-in su <a href="https://untappd.com" target="_blank" rel="noopener">Untappd</a>. Ogni puntatore è un birrificio; il numero indica quante birre diverse ho bevuto.</p>
   </div>
-
-  <label class="f" for="q">Cerca</label>
-  <input type="search" id="q" placeholder="Birra o birrificio…">
-
-  <label class="f" for="country">Paese</label>
-  <select id="country"><option value="">Tutti</option></select>
-
-  <label class="f" for="style">Stile</label>
-  <select id="style"><option value="">Tutti</option></select>
-
-  <label class="f" for="minr">Voto minimo</label>
-  <div class="range-row">
-    <input type="range" id="minr" min="0" max="5" step="0.25" value="0">
-    <output id="minr-out">0</output>
-  </div>
-  <button class="reset" id="reset">Azzera filtri</button>
-
-  <h2>Paesi</h2>
-  <ul class="bars" id="by-country"></ul>
-  <button class="reset more" id="more-country" hidden></button>
-
-  <h2>Stili più bevuti</h2>
-  <ul class="bars" id="by-style"></ul>
-  <button class="reset more" id="more-style" hidden></button>
 </aside>
-<div id="map"></div>
+
+<main id="map-wrap" aria-label="Mappa dei birrifici">
+  <div id="map"></div>
+  <div class="map-empty" id="map-empty" hidden>
+    <div class="card">
+      <p>Nessuna birra con questi filtri</p>
+      <small>Prova a cambiarli o</small><br>
+      <button class="link-btn" id="reset-2">azzera tutto</button>
+    </div>
+  </div>
+</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
@@ -182,26 +363,23 @@
   const data = window.BEER_DATA;
   if (!data) {
     document.getElementById('map').innerHTML =
-      '<div class="empty">Manca il file <b>beers.js</b> accanto a index.html.<br>Generalo con lo script <code>estrai-birre.js</code>.</div>';
+      '<div class="empty-file">Manca il file <b>beers.js</b> accanto a index.html.<br>Generalo con lo script <code>estrai-birre.js</code>.</div>';
     return;
   }
 
-  // Mobile: in grande il titolo è nel bottone, su desktop quello normale
-  const mq = matchMedia('(max-width: 760px)');
-  const syncTitle = () => document.querySelector('.desk-title').style.display = mq.matches ? 'none' : '';
-  syncTitle(); mq.addEventListener('change', syncTitle);
-  document.getElementById('toggle').onclick = () => {
-    const open = document.getElementById('panel').classList.toggle('open');
-    document.getElementById('toggle-hint').textContent = open ? 'Chiudi ▼' : 'Statistiche e filtri ▲';
-  };
+  const $ = (id) => document.getElementById(id);
+  const icon = (name, extra = '') => `<svg class="icon" ${extra} aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isMobile = matchMedia('(max-width: 760px)');
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtDate = (iso) => iso ? new Date(iso + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const fmtScore = (x) => { const n = Number(x.toFixed(2)); return Number.isInteger(n) ? n.toFixed(1) : String(n); };
-  const styleFamily =(s) => (s || 'Altro').split(' - ')[0].trim();
+  const styleFamily = (s) => (s || 'Altro').split(' - ')[0].trim();
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+  // ---------- Dati + correzioni ----------
   const breweries = data.breweries || {};
-  // Correzioni manuali (correzioni.js): sovrascrivono la posizione trovata automaticamente
   Object.entries(window.BEER_FIXES || {}).forEach(([url, fix]) => {
     if (breweries[url]) Object.assign(breweries[url], fix, { precision: 'manual' });
   });
@@ -209,7 +387,6 @@
   const beers = data.beers.map((b) => {
     let br = breweries[b.breweryUrl] || {};
     let group = b.breweryUrl;
-    // Correzione per singola birra: stessa scheda del birrificio, ma posizione propria
     const fix = beerFixes[b.url];
     if (fix) {
       br = { ...br, ...fix, precision: 'manual' };
@@ -217,11 +394,10 @@
     }
     return { ...b, br, group, country: br.country || 'Sconosciuto', family: styleFamily(b.style) };
   });
+  const totalCheckins = beers.reduce((s, b) => s + (b.count || 1), 0);
 
-  document.getElementById('sub').textContent =
-    `@${data.user} · aggiornata il ${new Date(data.exportedAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  $('sub').textContent = `@${data.user} · aggiornata il ${new Date(data.exportedAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}`;
 
-  // Opzioni dei filtri
   const countBy = (arr, key) => {
     const m = new Map();
     arr.forEach((x) => m.set(x[key], (m.get(x[key]) || 0) + 1));
@@ -230,89 +406,113 @@
   const fillSelect = (el, pairs) => pairs
     .slice().sort((a, b) => a[0].localeCompare(b[0], 'it'))
     .forEach(([k, n]) => el.add(new Option(`${k} (${n})`, k)));
-  fillSelect(document.getElementById('country'), countBy(beers, 'country'));
-  fillSelect(document.getElementById('style'), countBy(beers, 'family'));
+  fillSelect($('country'), countBy(beers, 'country'));
+  fillSelect($('style'), countBy(beers, 'family'));
 
-  // Mappa
-  const map = L.map('map', { worldCopyJump: true, zoomControl: true, minZoom: 2 }).setView([45, 10], 4);
-  // OpenStreetMap blocca le mappe se la pagina è aperta da file (doppio clic su index.html):
-  // in quel caso uso le mappe Esri, online (GitHub Pages) quelle di OpenStreetMap.
+  // ---------- Pannello a scomparsa (telefono) ----------
+  const panel = $('panel'), handle = $('sheet-handle');
+  const setSheet = (open) => {
+    panel.classList.toggle('open', open);
+    handle.setAttribute('aria-expanded', String(open));
+    $('sheet-label').textContent = open ? 'Nascondi statistiche e filtri' : 'Mostra statistiche e filtri';
+    if (!open) panel.scrollTop = 0;
+    // a pannello chiuso i comandi nascosti non devono ricevere il focus
+    $('panel-body').inert = isMobile.matches && !open;
+  };
+  handle.addEventListener('click', () => setSheet(!panel.classList.contains('open')));
+  isMobile.addEventListener('change', () => setSheet(false));
+  setSheet(false);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isMobile.matches && panel.classList.contains('open')) { setSheet(false); handle.focus(); } });
+
+  // ---------- Mappa ----------
+  const map = L.map('map', { worldCopyJump: true, minZoom: 2, zoomControl: true }).setView([45, 10], 4);
+  // OpenStreetMap blocca le mappe se la pagina è aperta da file: in quel caso uso Esri.
   if (location.protocol === 'file:') {
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Mappa &copy; Esri, HERE, Garmin, &copy; OpenStreetMap · dati da Untappd',
+      maxZoom: 19, attribution: 'Mappa &copy; Esri, HERE, Garmin, &copy; OpenStreetMap',
     }).addTo(map);
   } else {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · dati da Untappd',
+      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
   }
+
+  const legend = L.control({ position: 'bottomleft' });
+  legend.onAdd = () => {
+    const d = L.DomUtil.create('div', 'legend');
+    d.innerHTML = '<div><span class="dot"></span>Birrificio (numero = birre bevute)</div>'
+      + '<div><span class="dot approx"></span>Posizione approssimativa</div>';
+    return d;
+  };
+  legend.addTo(map);
 
   const cluster = L.markerClusterGroup({
     showCoverageOnHover: false,
     maxClusterRadius: 45,
+    animate: !reduceMotion,
     iconCreateFunction: (c) => {
       const n = c.getAllChildMarkers().reduce((s, m) => s + m.options.count, 0);
-      const size = n < 10 ? 38 : n < 50 ? 46 : 56;
+      const size = n < 10 ? 42 : n < 50 ? 50 : 60;
       return L.divIcon({ html: `<div>${n}</div>`, className: 'cluster', iconSize: [size, size] });
     },
   });
   map.addLayer(cluster);
+  map.on('popupopen', () => { if (isMobile.matches) setSheet(false); });
 
   const popupHtml = (br, list) => {
     const sorted = list.slice().sort((a, b) => (b.recent || '').localeCompare(a.recent || ''));
+    const approx = br.precision === 'country' ? 'solo il paese' : br.precision === 'region' ? 'solo la regione' : '';
     return `
       <div class="pop-head">
-        ${br.logo ? `<img src="${esc(br.logo)}" alt="">` : ''}
+        ${br.logo ? `<img src="${esc(br.logo)}" alt="" width="46" height="46">` : ''}
         <div>
           <a href="${esc(list[0].breweryUrl)}" target="_blank" rel="noopener">${esc(br.name || list[0].brewery)}</a>
-          <small>${esc(br.location || '')}</small>
+          <div class="pop-loc">${icon('pin')}${esc(br.location || '')}</div>
         </div>
       </div>
-      ${br.precision === 'country' ? '<div class="approx-note">Posizione approssimativa (solo paese)</div>' : ''}
-      ${br.precision === 'region' ? '<div class="approx-note">Posizione approssimativa (regione)</div>' : ''}
+      ${approx ? `<div class="approx-note">${icon('info')}Posizione approssimativa: ${approx}</div>` : ''}
       <div class="beer-list">
         ${sorted.map((b) => `
           <div class="beer">
-            ${b.label ? `<img src="${esc(b.label)}" alt="" loading="lazy">` : '<span></span>'}
+            ${b.label ? `<img src="${esc(b.label)}" alt="" width="42" height="42" loading="lazy">` : '<span class="ph"></span>'}
             <div>
               <a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a>
-              <small>${esc(b.style)}${b.abv ? ` · ${b.abv}%` : ''}${b.recent ? ` · ${fmtDate(b.recent)}` : ''}${b.count > 1 ? ` · ${b.count}×` : ''}</small>
+              <small>${esc(b.style)}${b.abv ? ` · ${b.abv}%` : ''}</small>
+              <small>${b.recent ? fmtDate(b.recent) : ''}${b.count > 1 ? ` · ${b.count} check-in` : ''}</small>
             </div>
-            <span class="score">${b.myRating ? fmtScore(b.myRating) : '–'}</span>
+            ${b.myRating
+              ? `<span class="score" aria-label="Mio voto ${fmtScore(b.myRating)} su 5">${icon('star')}${fmtScore(b.myRating)}</span>`
+              : '<span class="score none" aria-label="Nessun voto">–</span>'}
           </div>`).join('')}
       </div>`;
   };
 
-  // Filtri
-  const els = {
-    q: document.getElementById('q'),
-    country: document.getElementById('country'),
-    style: document.getElementById('style'),
-    minr: document.getElementById('minr'),
-    minrOut: document.getElementById('minr-out'),
-  };
+  // ---------- Filtri ----------
+  const els = { q: $('q'), country: $('country'), style: $('style'), minr: $('minr'), minrOut: $('minr-out') };
   let firstRender = true;
 
-  // Classifiche cliccabili, con tasto "Mostra tutti"
   const TOP = 8;
   const expanded = { country: false, family: false };
   let lastList = [];
   const bars = (key, listId, btnId, select) => {
-    const el = document.getElementById(listId), btn = document.getElementById(btnId);
+    const el = $(listId), btn = $(btnId);
     const all = countBy(lastList, key);
     const pairs = expanded[key] ? all : all.slice(0, TOP);
     const max = all[0]?.[1] || 1;
-    el.innerHTML = pairs.map(([k, n]) =>
-      `<li data-k="${esc(k)}" class="${k === select.value ? 'on' : ''}"><span>${esc(k)}</span><span class="n">${n}</span><span class="bar"><i style="width:${(n / max) * 100}%"></i></span></li>`
-    ).join('') || '<li style="cursor:default;color:var(--muted)">Nessuna birra</li>';
-    el.querySelectorAll('li[data-k]').forEach((li) => li.onclick = () => {
-      select.value = select.value === li.dataset.k ? '' : li.dataset.k;
+    el.innerHTML = pairs.map(([k, n]) => `
+      <li><button class="row" data-k="${esc(k)}" aria-pressed="${k === select.value}">
+        <span>${esc(k)}</span><span class="n">${n}</span>
+        <span class="bar" aria-hidden="true"><i style="width:${(n / max) * 100}%"></i></span>
+      </button></li>`).join('') || '<li class="none">Nessuna birra</li>';
+    el.querySelectorAll('.row').forEach((b) => b.onclick = () => {
+      select.value = select.value === b.dataset.k ? '' : b.dataset.k;
       render();
     });
     btn.hidden = all.length <= TOP;
-    btn.textContent = expanded[key] ? 'Mostra meno ▲' : `Mostra tutti (${all.length}) ▼`;
+    btn.innerHTML = expanded[key]
+      ? `Mostra meno ${icon('chev')}`
+      : `Mostra tutti (${all.length}) ${icon('down')}`;
+    btn.setAttribute('aria-expanded', String(expanded[key]));
     btn.onclick = () => { expanded[key] = !expanded[key]; drawBars(); };
   };
   const drawBars = () => {
@@ -320,10 +520,28 @@
     bars('family', 'by-style', 'more-style', els.style);
   };
 
+  const drawChips = () => {
+    const chips = [];
+    if (els.q.value.trim()) chips.push(['q', `“${els.q.value.trim()}”`]);
+    if (els.country.value) chips.push(['country', els.country.value]);
+    if (els.style.value) chips.push(['style', els.style.value]);
+    if (+els.minr.value) chips.push(['minr', `Voto ≥ ${fmtScore(+els.minr.value)}`]);
+    $('chips').innerHTML = chips.map(([k, label]) =>
+      `<button class="chip" data-k="${k}" aria-label="Rimuovi filtro ${esc(label)}">${esc(label)}<span class="x">${icon('x')}</span></button>`
+    ).join('');
+    $('chips').querySelectorAll('.chip').forEach((c) => c.onclick = () => {
+      const el = els[c.dataset.k];
+      el.value = c.dataset.k === 'minr' ? 0 : '';
+      render();
+    });
+    $('reset').hidden = chips.length === 0;
+    return chips.length;
+  };
+
   function render() {
     const q = els.q.value.trim().toLowerCase();
     const c = els.country.value, s = els.style.value, minr = +els.minr.value;
-    els.minrOut.textContent = minr ? fmtScore(minr) : '0';
+    els.minrOut.textContent = minr ? `≥ ${fmtScore(minr)}` : 'Tutti';
 
     const list = beers.filter((b) =>
       (!q || b.name.toLowerCase().includes(q) || b.brewery.toLowerCase().includes(q)) &&
@@ -334,15 +552,21 @@
 
     // Statistiche
     const rated = list.filter((b) => b.myRating);
-    document.getElementById('s-beers').textContent = list.length;
-    document.getElementById('s-brew').textContent = new Set(list.map((b) => b.breweryUrl)).size;
-    document.getElementById('s-countries').textContent = new Set(list.map((b) => b.country).filter((x) => x !== 'Sconosciuto')).size;
-    document.getElementById('s-avg').textContent = rated.length ? (rated.reduce((t, b) => t + b.myRating, 0) / rated.length).toFixed(2) : '–';
+    const nBrew = new Set(list.map((b) => b.breweryUrl)).size;
+    const nCountries = new Set(list.map((b) => b.country).filter((x) => x !== 'Sconosciuto')).size;
+    $('s-beers').textContent = list.length;
+    $('s-total').textContent = list.length === beers.length ? `· ${totalCheckins} check-in` : `su ${beers.length}`;
+    $('s-brew').textContent = nBrew;
+    $('s-countries').textContent = nCountries;
+    $('s-avg').textContent = rated.length ? (rated.reduce((t, b) => t + b.myRating, 0) / rated.length).toFixed(2) : '–';
+    $('sheet-sum').textContent = `${plural(list.length, 'birra', 'birre')} · ${plural(nBrew, 'birrificio', 'birrifici')} · ${plural(nCountries, 'paese', 'paesi')}`;
+    const active = drawChips();
+    $('live').textContent = active ? `${plural(list.length, 'birra trovata', 'birre trovate')} su ${beers.length}` : '';
 
     lastList = list;
     drawBars();
 
-    // Marker: uno per birrificio
+    // Marker: uno per birrificio (o per birra spostata a mano)
     cluster.clearLayers();
     const groups = new Map();
     list.forEach((b) => {
@@ -352,28 +576,35 @@
     });
     const markers = [...groups.values()].map((g) => {
       const br = g[0].br;
+      const approx = br.precision === 'country' || br.precision === 'region';
       const m = L.marker([br.lat, br.lng], {
         count: g.length,
-        title: br.name || g[0].brewery,
-        icon: L.divIcon({ html: `<div class="pin${br.precision === 'country' || br.precision === 'region' ? ' approx' : ''}">${g.length}</div>`, className: '', iconSize: [30, 30] }),
+        title: `${br.name || g[0].brewery}: ${plural(g.length, 'birra', 'birre')}`,
+        icon: L.divIcon({ html: `<div class="pin${approx ? ' approx' : ''}">${g.length}</div>`, className: '', iconSize: [34, 34] }),
       });
-      m.bindPopup(() => popupHtml(br, g), { maxWidth: 320 });
+      m.bindPopup(() => popupHtml(br, g), { maxWidth: 330, autoPanPadding: [20, 20] });
       return m;
     });
     cluster.addLayers(markers);
+    $('map-empty').hidden = markers.length > 0;
 
-    if (markers.length && (firstRender || c || q)) {
+    if (markers.length && (firstRender || c || q || s || minr)) {
       const b = L.featureGroup(markers).getBounds();
-      map.fitBounds(b.pad(0.15), { maxZoom: 9, animate: !firstRender });
+      map.fitBounds(b.pad(0.15), { maxZoom: 9, animate: !firstRender && !reduceMotion });
     }
     firstRender = false;
   }
 
-  ['input', 'change'].forEach((ev) => [els.q, els.country, els.style, els.minr].forEach((e) => e.addEventListener(ev, render)));
-  document.getElementById('reset').onclick = () => {
+  let t;
+  els.q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 150); });
+  [els.country, els.style].forEach((e) => e.addEventListener('change', render));
+  els.minr.addEventListener('input', render);
+  const resetAll = () => {
     els.q.value = ''; els.country.value = ''; els.style.value = ''; els.minr.value = 0;
     firstRender = true; render();
   };
+  $('reset').onclick = resetAll;
+  $('reset-2').onclick = resetAll;
   render();
 })();
 </script>
