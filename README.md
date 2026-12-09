@@ -21,8 +21,9 @@ Ogni puntatore è un birrificio, nella sua città.
 4. Sostituisci `beers.js` in questa cartella, poi commit e push.
 
 Se un birrificio è nel posto sbagliato, aggiungilo in `correzioni.js`
-(chiave = link del birrificio su Untappd). Le correzioni restano valide
-anche quando rigeneri `beers.js`.
+(chiave = link del birrificio su Untappd). Se invece va spostata una sola birra
+(es. Raffo prodotta a Bari da Peroni), usa `BEER_FIXES_BEERS` con il link della birra.
+Le correzioni restano valide anche quando rigeneri `beers.js`.
 
 ## Pubblicare con GitHub Pages
 

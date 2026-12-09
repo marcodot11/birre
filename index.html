@@ -176,7 +176,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script src="beers.js"></script>
-<script src="correzioni.js" onerror="window.BEER_FIXES = {}"></script>
+<script src="correzioni.js"></script>
 <script>
 (() => {
   const data = window.BEER_DATA;
@@ -205,9 +205,17 @@
   Object.entries(window.BEER_FIXES || {}).forEach(([url, fix]) => {
     if (breweries[url]) Object.assign(breweries[url], fix, { precision: 'manual' });
   });
+  const beerFixes = window.BEER_FIXES_BEERS || {};
   const beers = data.beers.map((b) => {
-    const br = breweries[b.breweryUrl] || {};
-    return { ...b, br, country: br.country || 'Sconosciuto', family: styleFamily(b.style) };
+    let br = breweries[b.breweryUrl] || {};
+    let group = b.breweryUrl;
+    // Correzione per singola birra: stessa scheda del birrificio, ma posizione propria
+    const fix = beerFixes[b.url];
+    if (fix) {
+      br = { ...br, ...fix, precision: 'manual' };
+      group = b.breweryUrl + '@' + (fix.location || `${fix.lat},${fix.lng}`);
+    }
+    return { ...b, br, group, country: br.country || 'Sconosciuto', family: styleFamily(b.style) };
   });
 
   document.getElementById('sub').textContent =
@@ -339,8 +347,8 @@
     const groups = new Map();
     list.forEach((b) => {
       if (b.br.lat == null) return;
-      if (!groups.has(b.breweryUrl)) groups.set(b.breweryUrl, []);
-      groups.get(b.breweryUrl).push(b);
+      if (!groups.has(b.group)) groups.set(b.group, []);
+      groups.get(b.group).push(b);
     });
     const markers = [...groups.values()].map((g) => {
       const br = g[0].br;

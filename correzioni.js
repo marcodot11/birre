@@ -28,3 +28,20 @@ window.BEER_FIXES = {
     lat: 39.2172, lng: 9.11331, location: 'Cagliari, Sardegna, Italia', country: 'Italy',
   },
 };
+
+// Correzioni per singola birra: per quando una birra è prodotta altrove
+// rispetto al resto del suo birrificio. La chiave è il link della birra (campo "url").
+// Le birre con la stessa "location" finiscono nello stesso puntatore.
+window.BEER_FIXES_BEERS = {
+  // Raffo (Birra Peroni): Bari
+  'https://untappd.com/b/birra-peroni-raffo-ricetta-originale/5756472': {
+    lat: 41.12578, lng: 16.86203, location: 'Bari, Puglia, Italia', country: 'Italy',
+  },
+  // Birra Messina (Heineken Italia): Massafra
+  'https://untappd.com/b/heineken-italia-birra-messina/9853': {
+    lat: 40.58849, lng: 17.11208, location: 'Massafra, Puglia, Italia', country: 'Italy',
+  },
+  'https://untappd.com/b/heineken-italia-birra-messina-cristalli-di-sale/3136444': {
+    lat: 40.58849, lng: 17.11208, location: 'Massafra, Puglia, Italia', country: 'Italy',
+  },
+};
