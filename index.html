@@ -162,14 +162,6 @@
     box-shadow: 0 2px 6px rgba(28,25,23,.3);
   }
 
-  .legend {
-    background: rgba(255,255,255,.95); border-radius: var(--radius-sm); box-shadow: var(--shadow);
-    padding: 10px 12px; font-size: 12.5px; color: var(--ink); line-height: 1.4; max-width: 220px;
-  }
-  .legend div { display: flex; align-items: center; gap: 8px; }
-  .legend div + div { margin-top: 6px; }
-  .legend .dot { width: 16px; height: 16px; border-radius: 50%; flex: none; background: var(--primary); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
-  .legend .dot.approx { background: #fff; border: 2px dashed var(--teal); box-shadow: none; }
 
   .map-empty {
     position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 500;
@@ -250,7 +242,6 @@
     #panel.open #sheet-handle .chev { transform: rotate(180deg); }
     .panel-inner { padding: 16px 20px calc(28px + env(safe-area-inset-bottom)); }
     .brand { display: none; }
-    .legend { max-width: 180px; font-size: 12px; }
     #map-wrap .leaflet-bottom { bottom: calc(84px + env(safe-area-inset-bottom)); }
     .leaflet-popup-content { width: 260px !important; }
   }
@@ -437,14 +428,6 @@
     }).addTo(map);
   }
 
-  const legend = L.control({ position: 'bottomleft' });
-  legend.onAdd = () => {
-    const d = L.DomUtil.create('div', 'legend');
-    d.innerHTML = '<div><span class="dot"></span>Birrificio (numero = birre bevute)</div>'
-      + '<div><span class="dot approx"></span>Posizione approssimativa</div>';
-    return d;
-  };
-  legend.addTo(map);
 
   const cluster = L.markerClusterGroup({
     showCoverageOnHover: false,
