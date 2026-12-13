@@ -375,6 +375,9 @@
     if (breweries[url]) Object.assign(breweries[url], fix, { precision: 'manual' });
   });
   const beerFixes = window.BEER_FIXES_BEERS || {};
+  // Categorie di stile personalizzate (es. Trappist): link birrificio -> categoria
+  const styleGroupOf = {};
+  Object.entries(window.STYLE_GROUPS || {}).forEach(([name, urls]) => urls.forEach((u) => { styleGroupOf[u] = name; }));
   const beers = data.beers.map((b) => {
     let br = breweries[b.breweryUrl] || {};
     let group = b.breweryUrl;
@@ -383,7 +386,11 @@
       br = { ...br, ...fix, precision: 'manual' };
       group = b.breweryUrl + '@' + (fix.location || `${fix.lat},${fix.lng}`);
     }
-    return { ...b, br, group, country: br.country || 'Sconosciuto', family: styleFamily(b.style) };
+    // Stile originale + eventuale categoria extra (la birra conta in entrambe)
+    const family = [styleFamily(b.style)];
+    const extra = styleGroupOf[b.breweryUrl] || styleGroupOf[b.url];
+    if (extra && !family.includes(extra)) family.push(extra);
+    return { ...b, br, group, country: br.country || 'Sconosciuto', family };
   });
   const totalCheckins = beers.reduce((s, b) => s + (b.count || 1), 0);
 
@@ -391,7 +398,7 @@
 
   const countBy = (arr, key) => {
     const m = new Map();
-    arr.forEach((x) => m.set(x[key], (m.get(x[key]) || 0) + 1));
+    arr.forEach((x) => [].concat(x[key]).forEach((v) => m.set(v, (m.get(v) || 0) + 1)));
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   };
   const fillSelect = (el, pairs) => pairs
@@ -529,7 +536,7 @@
     const list = beers.filter((b) =>
       (!q || b.name.toLowerCase().includes(q) || b.brewery.toLowerCase().includes(q)) &&
       (!c || b.country === c) &&
-      (!s || b.family === s) &&
+      (!s || b.family.includes(s)) &&
       (!minr || (b.myRating || 0) >= minr)
     );
 

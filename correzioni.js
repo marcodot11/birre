@@ -29,6 +29,18 @@ window.BEER_FIXES = {
   },
 };
 
+// Categorie di stile aggiuntive: le birre di questi birrifici contano sia nel
+// loro stile originale sia nella categoria indicata (filtro "Stile" e
+// classifica "Stili"). Nel popup resta lo stile originale di Untappd.
+window.STYLE_GROUPS = {
+  // Birre trappiste
+  Trappist: [
+    'https://untappd.com/BieresdeChimay',     // Chimay
+    'https://untappd.com/OrvalTrappist',      // Orval
+    'https://untappd.com/TrappistWestmalle',  // Westmalle
+  ],
+};
+
 // Correzioni per singola birra: per quando una birra è prodotta altrove
 // rispetto al resto del suo birrificio. La chiave è il link della birra (campo "url").
 // Le birre con la stessa "location" finiscono nello stesso puntatore.
